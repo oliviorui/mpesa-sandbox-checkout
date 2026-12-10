@@ -1,36 +1,95 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# M-Pesa Sandbox Checkout
 
-## Getting Started
+A Next.js application demonstrating simulated M-Pesa payment flows using the open-source [`@oliviorui/mpesa-node-sdk`](https://github.com/oliviorui/mpesa-node-sdk).
 
-First, run the development server:
+Built as an educational and development sandbox focused on Mozambique.
+
+## Features
+
+- Simulated M-Pesa checkout
+- Mozambique phone number validation
+- Payment status transitions (`pending`, `success`, `failed`)
+- Transaction lookup
+- Mock transaction history
+- Automated browser and API tests with Playwright
+- Responsive interface built with Next.js and Tailwind CSS
+
+## Important notice
+
+**This application is a payment simulator.**
+
+It does not connect to the live M-Pesa gateway, process real financial transactions, or transfer money.
+
+The application uses the SDK's in-memory mock payment service. Transaction history is temporary and is not intended for production financial records.
+
+## Tech stack
+
+- Next.js 16
+- React 19
+- TypeScript
+- Tailwind CSS
+- Playwright
+- `@oliviorui/mpesa-node-sdk`
+
+## Getting started
+
+**Requirements:** Node.js 22 or later and npm.
+
+Clone the repository and install dependencies:
+
+```bash
+npm ci
+```
+
+Start the development server:
 
 ```bash
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open `http://localhost:3000`.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Testing
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Install the Chromium browser used by Playwright:
 
-## Learn More
+```bash
+npx playwright install chromium
+```
 
-To learn more about Next.js, take a look at the following resources:
+Run the complete test suite:
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+```bash
+npx playwright test
+```
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+Run tests with a visible browser:
 
-## Deploy on Vercel
+```bash
+npx playwright test --headed
+```
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+Create a production build:
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+```bash
+npm run build
+```
+
+## API endpoints
+
+| Method | Endpoint | Description |
+|---|---|---|
+| POST | `/api/checkout` | Create a simulated payment |
+| GET | `/api/checkout/:id` | Retrieve a mock transaction (development only) |
+| PATCH | `/api/checkout/:id` | Simulate a transaction status change (development only) |
+| GET | `/api/checkout/history` | List mock transactions (development only) |
+
+The current payment creation endpoint is also a mock operation. The application is not ready to be deployed as a public multi-user payment service.
+
+## SDK dependency
+
+Until the SDK is published to the npm registry, this project installs a packaged SDK release from the `vendor/` directory.
+
+## License
+
+See the repository's license file, if provided.

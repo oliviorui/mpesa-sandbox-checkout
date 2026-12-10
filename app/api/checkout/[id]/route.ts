@@ -1,51 +1,96 @@
-import { MpesaError } from "@oliviorui/mpesa-node-sdk";
-import { mpesa } from "../../../../src/lib/mpesa";
+import { NextRequest } from "next/server";
+
+import {
+  getStoredSession,
+} from "../../../../src/lib/redis-sessions";
+
+import {
+  getStoredTransaction,
+  updateStoredTransaction,
+} from "../../../../src/lib/redis-transactions";
+
+import {
+  demoEnabled,
+  validRequestOrigin,
+} from "../../../../src/lib/demo-access";
+
+import {
+  SESSION_COOKIE,
+} from "../../../../src/lib/demo-sessions";
 
 type RouteContext = {
   params: Promise<{ id: string }>;
 };
 
-// This endpoint is only available in local development.
-function developmentOnly() {
-  return process.env.NODE_ENV === "development";
+async function resolveSession(request: NextRequest) {
+  const id = request.cookies.get(SESSION_COOKIE)?.value;
+  return getStoredSession(id);
 }
 
 export async function GET(
-  _request: Request,
+  request: NextRequest,
   { params }: RouteContext
 ) {
-  if (!developmentOnly()) {
+  if (!demoEnabled()) {
     return Response.json(
-      { error: "Demo endpoint unavailable" },
+      { error: "Demo unavailable" },
       { status: 404 }
     );
   }
 
-  const { id } = await params;
-  const transaction = mpesa.getMockTransaction(id);
+  try {
+    const session = await resolveSession(request);
 
-  if (!transaction) {
+    if (!session) {
+      return Response.json(
+        { error: "Transaction not found" },
+        { status: 404 }
+      );
+    }
+
+    const { id } = await params;
+
+    const transaction = await getStoredTransaction(
+      session.id,
+      id
+    );
+
+    if (!transaction) {
+      return Response.json(
+        { error: "Transaction not found" },
+        { status: 404 }
+      );
+    }
+
     return Response.json(
-      { error: "Transaction not found" },
-      { status: 404 }
+      { success: true, mode: "mock", transaction },
+      { headers: { "Cache-Control": "no-store" } }
+    );
+  } catch (error) {
+    console.error("Transaction lookup error:", error);
+
+    return Response.json(
+      { error: "Demo service temporarily unavailable" },
+      { status: 503 }
     );
   }
-
-  return Response.json({
-    success: true,
-    mode: "mock",
-    transaction,
-  });
 }
 
 export async function PATCH(
-  request: Request,
+  request: NextRequest,
   { params }: RouteContext
 ) {
-  if (!developmentOnly()) {
+  if (!demoEnabled()) {
     return Response.json(
-      { error: "Demo endpoint unavailable" },
+      { error: "Demo unavailable" },
       { status: 404 }
+    );
+  }
+
+  if (!validRequestOrigin(request)) {
+    return Response.json(
+      { error: "Invalid request origin" },
+      { status: 403 }
     );
   }
 
@@ -81,41 +126,55 @@ export async function PATCH(
     );
   }
 
-  const { id } = await params;
-
-  if (!mpesa.getMockTransaction(id)) {
-    return Response.json(
-      { error: "Transaction not found" },
-      { status: 404 }
-    );
-  }
-
   try {
-    const transaction = mpesa.updateMockTransaction(
+    const session = await resolveSession(request);
+
+    if (!session) {
+      return Response.json(
+        { error: "Transaction not found" },
+        { status: 404 }
+      );
+    }
+
+    const { id } = await params;
+
+    const result = await updateStoredTransaction(
+      session.id,
       id,
       status
     );
 
-    return Response.json({
-      success: true,
-      mode: "mock",
-      transaction,
-    });
-  } catch (error) {
-    if (error instanceof MpesaError) {
+    if (!result.success) {
+      if (result.reason === "NOT_FOUND") {
+        return Response.json(
+          { error: "Transaction not found" },
+          { status: 404 }
+        );
+      }
+
       return Response.json(
         {
-          success: false,
-          error: error.message,
-          code: error.code,
+          error: "Transaction already finalized",
+          code: "ALREADY_FINALIZED",
         },
         { status: 409 }
       );
     }
 
     return Response.json(
-      { error: "Internal server error" },
-      { status: 500 }
+      {
+        success: true,
+        mode: "mock",
+        transaction: result.transaction,
+      },
+      { headers: { "Cache-Control": "no-store" } }
+    );
+  } catch (error) {
+    console.error("Transaction update error:", error);
+
+    return Response.json(
+      { error: "Demo service temporarily unavailable" },
+      { status: 503 }
     );
   }
 }
